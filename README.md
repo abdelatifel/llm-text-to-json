@@ -1,6 +1,6 @@
 # Text to JSON with a Small LLM
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdelatifel/llm-text-to-json/blob/main/notebooks/colab_run.ipynb)
+[![tests](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml/badge.svg)](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdelatifel/llm-text-to-json/blob/main/notebooks/colab_run.ipynb)
 
 Lots of useful information is stuck in plain text: news, reports, emails, notes. This project teaches a small open-source language model (Qwen2.5, 1.5B parameters) to read a sentence and return clean JSON with the people, organizations, places, products and events in it.
 
