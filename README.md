@@ -43,13 +43,17 @@ One thing I cared about: the rewards and the evaluation use **the same parsing a
 
 ## Results
 
-> Not run yet. Training needs a GPU, and the full pipeline takes a few hours on a free Colab T4. I'll put the real numbers here once it's done.
+> The base model has been evaluated. SFT and GRPO are training now; their rows will be filled in when the run finishes.
 
 | Model | Valid JSON | Schema OK | Entity F1 | Exact match |
 |---|---|---|---|---|
-| Qwen2.5-1.5B, prompt only | – | – | – | – |
+| Qwen2.5-1.5B, prompt only | 49.5% | 47.3% | 0.19 | 5.9% |
 | + SFT (QLoRA) | – | – | – | – |
 | + SFT + GRPO | – | – | – | – |
+
+All numbers are on the same 1,000 held-out test sentences, run on a Kaggle T4.
+
+**What goes wrong without training.** Even with a clear instruction, the base model only produces valid JSON about half the time. Looking at its outputs, the most common failure is that it returns a list of lists without the key names, for example `[[], [], ["DreamWorks"], ["July 15"], ...]`, so there's no way to tell which list means "person" and which means "location". When it does produce a proper object, the keys are almost always right (47.3% vs. 49.5%); the problem there is finding the entities. Precision (0.25) is higher than recall (0.15): it misses most entities rather than inventing them.
 
 ## Run it
 
