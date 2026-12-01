@@ -1,0 +1,95 @@
+# Text to JSON with a Small LLM
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdelatifel/llm-text-to-json/blob/main/notebooks/colab_run.ipynb)
+
+Lots of useful information is stuck in plain text: news, reports, emails, notes. This project teaches a small open-source language model (Qwen2.5, 1.5B parameters) to read a sentence and return clean JSON with the people, organizations, places, products and events in it.
+
+```
+Input:  Elin Hilderbrand is an American writer published by Little, Brown and Company.
+
+Output: {"person": ["Elin Hilderbrand"], "organization": ["Little, Brown and Company"],
+         "location": ["American"], "art": [], "building": [], "event": [], "other": [], "product": []}
+```
+
+The real question I wanted to answer: **how much does each training step help?** So I compare three versions of the same model on the same test sentences:
+
+1. **Base model**: just a good prompt, no training
+2. **SFT**: supervised fine-tuning with QLoRA on 3,000 examples
+3. **SFT + GRPO**: then reinforcement learning, where the model is rewarded for valid JSON and correct entities
+
+## Data
+
+[Few-NERD](https://huggingface.co/datasets/DFKI-SLT/few-nerd) (supervised split): 188k Wikipedia sentences labeled with 8 entity types. I turn each labeled sentence into a target JSON object with the same 8 keys every time. SFT uses 3,000 training sentences. GRPO uses the next 2,000, which SFT never saw. The evaluation uses 1,000 sentences from the official test split. All samples are seeded, so every method sees exactly the same data.
+
+## Method
+
+**SFT with QLoRA.** The base model is loaded in 4-bit, and only small LoRA adapters (r=16) are trained. The loss is computed only on the JSON answer, not on the prompt. This fits on a free Colab T4.
+
+**GRPO.** For each sentence the model writes 8 different answers. Each answer gets a reward:
+
+- **format reward (weight 0.3):** 1 if it's valid JSON with exactly the right keys, otherwise 0
+- **F1 reward (weight 1.0):** how well the extracted entities match the gold ones
+
+Answers that score above their group's average are made more likely, and the ones below are made less likely. A KL penalty keeps the model from drifting too far from where it started.
+
+One thing I cared about: the rewards and the evaluation use **the same parsing and scoring code** ([`schema.py`](src/text2json/schema.py)). If they were different, the model could learn to please the reward without actually getting better on the metric.
+
+## Metrics
+
+- **valid JSON rate:** can the output be parsed at all?
+- **schema OK rate:** does it have exactly the 8 keys, each with a list of strings?
+- **entity precision / recall / F1:** a (type, name) pair counts as correct if it matches the gold one, ignoring case and extra spaces
+- **exact match:** the whole object is right
+
+## Results
+
+> Not run yet. Training needs a GPU, and the full pipeline takes a few hours on a free Colab T4. I'll put the real numbers here once it's done.
+
+| Model | Valid JSON | Schema OK | Entity F1 | Exact match |
+|---|---|---|---|---|
+| Qwen2.5-1.5B, prompt only | – | – | – | – |
+| + SFT (QLoRA) | – | – | – | – |
+| + SFT + GRPO | – | – | – | – |
+
+## Run it
+
+```bash
+git clone https://github.com/abdelatifel/llm-text-to-json.git
+cd llm-text-to-json
+pip install -e ".[dev]"
+bash scripts/run_all.sh
+```
+
+Or step by step:
+
+```bash
+python -m text2json.evaluate --config configs/qwen1.5b.yaml                  # base model
+python -m text2json.sft      --config configs/qwen1.5b.yaml
+python -m text2json.evaluate --config configs/qwen1.5b.yaml --adapter outputs/sft
+python -m text2json.grpo     --config configs/qwen1.5b.yaml --init outputs/sft
+python -m text2json.evaluate --config configs/qwen1.5b.yaml --adapter outputs/sft outputs/grpo
+```
+
+Add `--limit 100` to `evaluate` for a quick check. Every evaluation also saves 50 example outputs next to its metrics, so you can read what the model actually wrote.
+
+The tests don't need a GPU:
+
+```bash
+PYTHONPATH=src pytest
+```
+
+## Files
+
+```
+configs/qwen1.5b.yaml      all hyperparameters in one place
+src/text2json/schema.py    labels → JSON, output parsing, metrics, GRPO rewards
+src/text2json/data.py      Few-NERD loading, prompts, seeded splits
+src/text2json/sft.py       QLoRA supervised fine-tuning
+src/text2json/grpo.py      GRPO with format + F1 rewards
+src/text2json/evaluate.py  batched generation and scoring
+tests/                     parsing, scoring and reward tests
+```
+
+## Known quirks
+
+Few-NERD labels nationalities like "American" as locations, and some sentences have tokenization leftovers from the original dataset. I kept the labels as they are instead of fixing them by hand, so the numbers stay comparable with other work on this dataset.

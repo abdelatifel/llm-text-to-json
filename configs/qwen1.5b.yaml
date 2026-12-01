@@ -1,0 +1,40 @@
+seed: 42
+output_root: outputs
+
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  load_in_4bit: true
+
+data:
+  n_train: 3000     # sentences for SFT (GRPO uses the next n_prompts after these)
+  n_test: 1000      # held-out sentences from the official test split
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+sft:
+  epochs: 2
+  learning_rate: 2.0e-4
+  batch_size: 8
+  gradient_accumulation_steps: 2
+  max_length: 512
+
+grpo:
+  n_prompts: 2000
+  format_weight: 0.3
+  learning_rate: 2.0e-6
+  num_generations: 8
+  batch_size: 8               # must be divisible by num_generations
+  gradient_accumulation_steps: 2
+  max_prompt_length: 384
+  max_completion_length: 200
+  beta: 0.04                  # how strongly to stay close to the starting model
+  temperature: 0.9
+  max_steps: 300
+
+eval:
+  batch_size: 16
+  max_new_tokens: 200
