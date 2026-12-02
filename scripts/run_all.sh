@@ -7,4 +7,4 @@ python -m text2json.evaluate --config $CFG
 python -m text2json.sft --config $CFG
 python -m text2json.evaluate --config $CFG --adapter outputs/sft
 python -m text2json.grpo --config $CFG --init outputs/sft
-python -m text2json.evaluate --config $CFG --adapter outputs/sft outputs/grpo
+python -m text2json.evaluate --config $CFG --adapter outputs/grpo
