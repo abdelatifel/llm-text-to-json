@@ -46,8 +46,8 @@ One thing I cared about: the rewards and the evaluation use **the same parsing a
 | Model | Valid JSON | Schema OK | Entity F1 | Exact match |
 |---|---|---|---|---|
 | Qwen2.5-1.5B, prompt only | 49.5% | 47.3% | 0.19 | 5.9% |
-| + SFT (QLoRA) | **99.9%** | **99.9%** | **0.66** | **39.2%** |
-| + SFT + GRPO | re-running (see below) | | | |
+| + SFT (QLoRA) | **99.9%** | **99.9%** | 0.66 | 39.2% |
+| + SFT + GRPO | **99.9%** | **99.9%** | **0.67** | **40.4%** |
 
 All numbers are on the same 1,000 held-out test sentences, run on a Kaggle T4.
 
@@ -59,13 +59,16 @@ The fine-tuned adapter is on Hugging Face, so you can try it without training an
 
 F1 by entity type shows where it's still weak:
 
-| person | location | art | organization | building | other | event | product |
-|---|---|---|---|---|---|---|---|
-| 0.85 | 0.73 | 0.63 | 0.59 | 0.57 | 0.52 | 0.46 | 0.31 |
+| | person | location | art | organization | building | other | event | product |
+|---|---|---|---|---|---|---|---|---|
+| SFT | 0.85 | 0.73 | 0.63 | 0.59 | 0.57 | 0.52 | 0.46 | 0.31 |
+| SFT + GRPO | 0.86 | 0.73 | 0.62 | 0.60 | 0.58 | 0.53 | 0.50 | 0.35 |
 
 People and places are easy. Products and events are hard, and that matches what I see in the outputs: the remaining mistakes are mostly judgment calls, not broken output. For example, it labels the TV show "8 Out of 10 Cats" as `art` where the dataset says `organization`, it tags "revolt of 1857" as an event that the dataset left unlabeled, and it extracts "Howard University" where the gold answer is "Howard University School of Business". Some of these are arguably fine, which is a reminder that 0.66 F1 against Few-NERD's labels isn't the same as 34% wrong.
 
-**The first GRPO run didn't learn anything, and that's on me.** The training logs show that every one of the model's sampled answers ran to the 200-token limit without finishing, so none of them got the format reward, all 8 answers for a sentence scored the same, and with no difference between them GRPO has nothing to learn from (the loss and gradients were exactly 0 for all 300 steps). The final model is identical to the SFT one. The log also showed that gradient checkpointing wasn't getting gradients through to the LoRA weights. I've changed the GRPO stage to keep training the SFT adapter on the same 4-bit setup as SFT, to log sample answers, and to stop early if the rewards stay flat, and I'm running it again. The row above will be filled in when that run finishes.
+**What GRPO adds: a little.** 300 steps of GRPO (about 1.5 hours on a T4) raise entity F1 from 0.662 to 0.668 and exact match from 39.2% to 40.4%, which is 12 more sentences out of 1,000 exactly right. The two hardest types improve the most (event 0.46 → 0.50, product 0.31 → 0.35). These are small gains. I saved only 50 example outputs per model, so I can't run a proper significance test, and in those 50 GRPO changed just 3 answers. I'd read this as "GRPO polishes the SFT model slightly", not as a big step. That makes sense: after SFT the format reward is already maxed out, so only the F1 reward is left to learn from, and the training reward is noisy from batch to batch.
+
+**Getting GRPO to work at all took two fixes.** My first runs learned nothing: every answer the model wrote during training was gibberish that ran to the 200-token limit, so all 8 answers per sentence scored 0 and there was nothing to learn from. The cause was gradient checkpointing. With it switched on, Qwen2 throws away its KV cache inside `generate()`, but `generate()` still feeds in only the newest token, so every token was predicted without any context. Evaluation never hit this because it runs in eval mode, where checkpointing is off. Turning checkpointing off fixed generation, and then the batch had to go from 8 to 4 (with twice the gradient accumulation) to fit in the T4's memory. The GRPO stage now also logs sample answers and stops after 20 steps if not a single valid answer has been sampled, so a broken run costs 20 minutes instead of hours.
 
 ## Run it
 
