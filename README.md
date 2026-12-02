@@ -51,7 +51,7 @@ One thing I cared about: the rewards and the evaluation use **the same parsing a
 
 All numbers are on the same 1,000 held-out test sentences, run on a Kaggle T4.
 
-The fine-tuned adapter is on Hugging Face, so you can try it without training anything: [jeekoo1/qwen2.5-1.5b-text2json-lora](https://huggingface.co/jeekoo1/qwen2.5-1.5b-text2json-lora).
+Both adapters are on Hugging Face, so you can try them without training anything: [SFT](https://huggingface.co/jeekoo1/qwen2.5-1.5b-text2json-lora) and [SFT + GRPO](https://huggingface.co/jeekoo1/qwen2.5-1.5b-text2json-grpo-lora).
 
 **What goes wrong without training.** Even with a clear instruction, the base model only produces valid JSON about half the time. Looking at its outputs, the most common failure is that it returns a list of lists without the key names, for example `[[], [], ["DreamWorks"], ["July 15"], ...]`, so there's no way to tell which list means "person" and which means "location". When it does produce a proper object, the keys are almost always right (47.3% vs. 49.5%); the problem there is finding the entities. Precision (0.25) is higher than recall (0.15): it misses most entities rather than inventing them.
 
