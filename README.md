@@ -1,6 +1,6 @@
 # Text to JSON with a Small LLM
 
-[![tests](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml/badge.svg)](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdelatifel/llm-text-to-json/blob/main/notebooks/colab_run.ipynb)
+[![tests](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml/badge.svg)](https://github.com/abdelatifel/llm-text-to-json/actions/workflows/tests.yml) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdelatifel/llm-text-to-json/blob/main/notebooks/colab_run.ipynb) [![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-Hugging%20Face-yellow)](https://huggingface.co/jeekoo1/qwen2.5-1.5b-text2json-lora)
 
 Lots of useful information is stuck in plain text: news, reports, emails, notes. This project teaches a small open-source language model (Qwen2.5, 1.5B parameters) to read a sentence and return clean JSON with the people, organizations, places, products and events in it.
 
@@ -50,6 +50,8 @@ One thing I cared about: the rewards and the evaluation use **the same parsing a
 | + SFT + GRPO | re-running (see below) | | | |
 
 All numbers are on the same 1,000 held-out test sentences, run on a Kaggle T4.
+
+The fine-tuned adapter is on Hugging Face, so you can try it without training anything: [jeekoo1/qwen2.5-1.5b-text2json-lora](https://huggingface.co/jeekoo1/qwen2.5-1.5b-text2json-lora).
 
 **What goes wrong without training.** Even with a clear instruction, the base model only produces valid JSON about half the time. Looking at its outputs, the most common failure is that it returns a list of lists without the key names, for example `[[], [], ["DreamWorks"], ["July 15"], ...]`, so there's no way to tell which list means "person" and which means "location". When it does produce a proper object, the keys are almost always right (47.3% vs. 49.5%); the problem there is finding the entities. Precision (0.25) is higher than recall (0.15): it misses most entities rather than inventing them.
 
