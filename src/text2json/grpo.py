@@ -57,7 +57,7 @@ def main() -> None:
             beta=g["beta"],
             temperature=g["temperature"],
             max_steps=g["max_steps"],
-            gradient_checkpointing=True,
+            gradient_checkpointing=False,  # see load_trainable: it breaks generation
             logging_steps=5,
             log_completions=True,  # print a few sampled answers, so problems are visible in the log
             save_steps=100,

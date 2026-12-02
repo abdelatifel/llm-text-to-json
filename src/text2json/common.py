@@ -66,7 +66,11 @@ def load_trainable(cfg: dict, init: str | None = None):
     stacking a new one on a half-precision merged model. That stacked fp16 setup was
     what my first GRPO run used, and it never produced a usable answer.
     """
-    model = prepare_model_for_kbit_training(load_model(cfg), use_gradient_checkpointing=True)
+    # No gradient checkpointing here: GRPO generates with the training model, and with
+    # checkpointing on, Qwen2 drops the KV cache during generate() while generate() keeps
+    # feeding only the newest token. Every token was then predicted without context,
+    # which is why my GRPO runs only ever sampled gibberish.
+    model = prepare_model_for_kbit_training(load_model(cfg), use_gradient_checkpointing=False)
     if init:
         return PeftModel.from_pretrained(model, init, is_trainable=True)
     return get_peft_model(model, lora_config(cfg))
