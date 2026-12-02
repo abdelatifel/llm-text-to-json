@@ -5,7 +5,7 @@ import random
 import numpy as np
 import torch
 import yaml
-from peft import LoraConfig, PeftModel
+from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 
@@ -57,3 +57,16 @@ def lora_config(cfg: dict) -> LoraConfig:
         r=lora["r"], lora_alpha=lora["alpha"], lora_dropout=lora["dropout"],
         target_modules=lora["target_modules"], task_type="CAUSAL_LM",
     )
+
+
+def load_trainable(cfg: dict, init: str | None = None):
+    """4-bit base model with a trainable LoRA, the same setup SFT trains in.
+
+    With `init`, training continues the given adapter (e.g. the SFT one) instead of
+    stacking a new one on a half-precision merged model. That stacked fp16 setup was
+    what my first GRPO run used, and it never produced a usable answer.
+    """
+    model = prepare_model_for_kbit_training(load_model(cfg), use_gradient_checkpointing=True)
+    if init:
+        return PeftModel.from_pretrained(model, init, is_trainable=True)
+    return get_peft_model(model, lora_config(cfg))

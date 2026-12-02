@@ -30,7 +30,7 @@ The real question I wanted to answer: **how much does each training step help?**
 - **format reward (weight 0.3):** 1 if it's valid JSON with exactly the right keys, otherwise 0
 - **F1 reward (weight 1.0):** how well the extracted entities match the gold ones
 
-Answers that score above their group's average are made more likely, and the ones below are made less likely. A KL penalty keeps the model from drifting too far from where it started.
+Answers that score above their group's average are made more likely, and the ones below are made less likely. GRPO keeps training the same LoRA adapter that SFT produced, with the same 4-bit setup.
 
 One thing I cared about: the rewards and the evaluation use **the same parsing and scoring code** ([`schema.py`](src/text2json/schema.py)). If they were different, the model could learn to please the reward without actually getting better on the metric.
 
@@ -43,17 +43,27 @@ One thing I cared about: the rewards and the evaluation use **the same parsing a
 
 ## Results
 
-> The base model has been evaluated. SFT and GRPO are training now; their rows will be filled in when the run finishes.
-
 | Model | Valid JSON | Schema OK | Entity F1 | Exact match |
 |---|---|---|---|---|
 | Qwen2.5-1.5B, prompt only | 49.5% | 47.3% | 0.19 | 5.9% |
-| + SFT (QLoRA) | – | – | – | – |
-| + SFT + GRPO | – | – | – | – |
+| + SFT (QLoRA) | **99.9%** | **99.9%** | **0.66** | **39.2%** |
+| + SFT + GRPO | re-running (see below) | | | |
 
 All numbers are on the same 1,000 held-out test sentences, run on a Kaggle T4.
 
 **What goes wrong without training.** Even with a clear instruction, the base model only produces valid JSON about half the time. Looking at its outputs, the most common failure is that it returns a list of lists without the key names, for example `[[], [], ["DreamWorks"], ["July 15"], ...]`, so there's no way to tell which list means "person" and which means "location". When it does produce a proper object, the keys are almost always right (47.3% vs. 49.5%); the problem there is finding the entities. Precision (0.25) is higher than recall (0.15): it misses most entities rather than inventing them.
+
+**What SFT fixes.** After about 1.5 hours of QLoRA training on 3,000 examples, the format problem is basically gone: 999 of 1,000 outputs are valid JSON with the right keys. Entity F1 goes from 0.19 to 0.66, and precision and recall are now balanced (0.65 and 0.67).
+
+F1 by entity type shows where it's still weak:
+
+| person | location | art | organization | building | other | event | product |
+|---|---|---|---|---|---|---|---|
+| 0.85 | 0.73 | 0.63 | 0.59 | 0.57 | 0.52 | 0.46 | 0.31 |
+
+People and places are easy. Products and events are hard, and that matches what I see in the outputs: the remaining mistakes are mostly judgment calls, not broken output. For example, it labels the TV show "8 Out of 10 Cats" as `art` where the dataset says `organization`, it tags "revolt of 1857" as an event that the dataset left unlabeled, and it extracts "Howard University" where the gold answer is "Howard University School of Business". Some of these are arguably fine, which is a reminder that 0.66 F1 against Few-NERD's labels isn't the same as 34% wrong.
+
+**The first GRPO run didn't learn anything, and that's on me.** The training logs show that every one of the model's sampled answers ran to the 200-token limit without finishing, so none of them got the format reward, all 8 answers for a sentence scored the same, and with no difference between them GRPO has nothing to learn from (the loss and gradients were exactly 0 for all 300 steps). The final model is identical to the SFT one. The log also showed that gradient checkpointing wasn't getting gradients through to the LoRA weights. I've changed the GRPO stage to keep training the SFT adapter on the same 4-bit setup as SFT, to log sample answers, and to stop early if the rewards stay flat, and I'm running it again. The row above will be filled in when that run finishes.
 
 ## Run it
 
@@ -71,7 +81,7 @@ python -m text2json.evaluate --config configs/qwen1.5b.yaml                  # b
 python -m text2json.sft      --config configs/qwen1.5b.yaml
 python -m text2json.evaluate --config configs/qwen1.5b.yaml --adapter outputs/sft
 python -m text2json.grpo     --config configs/qwen1.5b.yaml --init outputs/sft
-python -m text2json.evaluate --config configs/qwen1.5b.yaml --adapter outputs/sft outputs/grpo
+python -m text2json.evaluate --config configs/qwen1.5b.yaml --adapter outputs/grpo
 ```
 
 Add `--limit 100` to `evaluate` for a quick check. Every evaluation also saves 50 example outputs next to its metrics, so you can read what the model actually wrote.
