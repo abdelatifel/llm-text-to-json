@@ -1,0 +1,19 @@
+{
+  "n": 1000,
+  "valid_json_rate": 0.999,
+  "schema_ok_rate": 0.999,
+  "exact_match_rate": 0.404,
+  "precision": 0.6647773279352227,
+  "recall": 0.6721244371674171,
+  "f1": 0.6684306940769388,
+  "f1_per_type": {
+    "art": 0.6218,
+    "building": 0.5779,
+    "event": 0.4959,
+    "location": 0.7272,
+    "organization": 0.598,
+    "other": 0.5338,
+    "person": 0.8558,
+    "product": 0.3515
+  }
+}
